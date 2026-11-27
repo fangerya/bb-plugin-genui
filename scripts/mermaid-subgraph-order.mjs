@@ -16,18 +16,19 @@
 //   node scripts/mermaid-subgraph-order.mjs [--dist <dir>] [--watch]
 //
 // --dist is BB's web app build (the folder holding index.html and assets/).
-// It defaults to the one beside the `bb` on PATH. The script serves that
+// It defaults to the build of the BB server running now. The script serves that
 // folder on localhost and imports BB's own mermaid.core chunk in headless
 // Chromium, so it tests exactly the Mermaid BB draws with. It prints one JSON
 // object and exits 1 when the probe itself fails.
 //
-// --watch is for the genui project's bb automation "Weekly check: can the
-// genui subgraph-order workaround go?", which opens a thread with whatever
-// --watch prints. The first run prints its verdict, so that thread shows the
-// check is live. After that it prints nothing and exits 0 while the
+// --watch is for the genui project's bb automation "Gate: genui
+// subgraph-order check". When --watch prints anything, the gate starts the
+// report agent "Weekly check: can the genui subgraph-order workaround go?".
+// The first run prints its verdict, so the first report shows the check is
+// live. After that it prints nothing and exits 0 while the
 // workaround is still needed and working, and prints each change once per BB
 // version. It remembers what it reported in ~/.local/state/genui-subgraph-order/.
-import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -77,10 +78,12 @@ const PROBES = [
   },
 ];
 
+/** The web app build of the BB server that is running now, from the runtime record in BB's data folder. */
 function bbAppDist() {
-  const bb = realpathSync(execFileSync("sh", ["-c", "command -v bb"], { encoding: "utf8" }).trim());
-  // …/app-versions/<version>/node_modules/bb-app/host-daemon/dist/bb
-  return path.resolve(path.dirname(bb), "../../app/dist");
+  const { dataDir } = JSON.parse(execFileSync("bb", ["status", "--json"], { encoding: "utf8" }));
+  const { entryPath } = JSON.parse(readFileSync(path.join(dataDir, "bb-app-runtime.json"), "utf8"));
+  // entryPath is …/app-versions/<version>/node_modules/bb-app/dist/bb-app.js
+  return path.resolve(path.dirname(entryPath), "../app/dist");
 }
 
 function bbVersion(dist) {
