@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - A top-to-bottom `Diagram` with subgraphs stays top to bottom. In a TB flowchart, Mermaid's dagre layout turns a subgraph that no edge leaves to left to right and puts such subgraphs side by side, so a diagram comparing two flows came out as one wide strip with text too small to read. Top-to-bottom flowcharts are now drawn with Mermaid's `flowchart.inheritDir`, so their subgraphs follow the flowchart's direction unless they set their own. Diagrams that bring their own front matter or init directive are unchanged.
+- The subgraphs of a `Diagram` are drawn in the order they are written. BB's Mermaid draws sibling subgraphs last to first, so a diagram comparing "Today" with "Proposed" showed "Proposed" first ([mermaid#7741](https://github.com/mermaid-js/mermaid/issues/7741)). Flowcharts now hand Mermaid their sibling subgraphs in reverse, nested ones included, which cancels that; the Source view still shows the diagram as written. A diagram keeps Mermaid's order where moving its subgraphs could change what it shows: links styled by number, a node in two subgraphs, statements joined with `;`, or a `subgraph` without its `end`. Diagrams that bring their own front matter or init directive are unchanged.
 
 ## [0.3.2] - 2026-11-07
 

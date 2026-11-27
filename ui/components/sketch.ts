@@ -125,11 +125,16 @@ function isFlowchart(source: string): boolean {
   return /^\s*(flowchart|graph)\b/.test(source);
 }
 
-/** A flowchart that lays out top to bottom: TB, TD or no direction, after any comment lines. */
-function isTopToBottomFlowchart(source: string): boolean {
+/** The direction in a flowchart's header after any comment lines, "" for none; undefined for other diagrams and flowchart-elk. */
+function flowchartDirection(source: string): string | undefined {
   const header = source.split("\n").find((line) => line.trim() !== "" && !/^\s*%%/.test(line)) ?? "";
-  const match = /^\s*(?:flowchart|graph)(?![\w-])\s*(\w*)/.exec(header);
-  return match !== null && ["", "TB", "TD"].includes(match[1] ?? "");
+  return /^\s*(?:flowchart|graph)(?![\w-])\s*(\w*)/.exec(header)?.[1];
+}
+
+/** A flowchart that lays out top to bottom: TB, TD or no direction. */
+function isTopToBottomFlowchart(source: string): boolean {
+  const direction = flowchartDirection(source);
+  return direction !== undefined && ["", "TB", "TD"].includes(direction);
 }
 
 /** The model set its own look: front matter or an init directive. */
@@ -165,17 +170,142 @@ export function shapeClassLines(source: string, colors: SketchPalette = LIGHT): 
   return lines;
 }
 
+/** A source line, and its code: the line with comments, quoted text, text in brackets, |edge text| and :::classes blanked. */
+type Line = { kind: "line"; text: string; code: string };
+
+/** A flowchart as a tree: a subgraph holds the lines between its `subgraph` and its `end`. */
+type Segment = Line | { kind: "subgraph"; open: Line; body: Segment[]; close: Line };
+
+/** Each line with its code. Quoted text and text in brackets can span lines. */
+function codeLines(source: string): Line[] {
+  let quoted = false;
+  let depth = 0;
+  return source.split("\n").map((text) => {
+    // Mermaid drops comment lines before it reads the rest.
+    if (/^\s*%%/.test(text)) return { kind: "line", text, code: "" };
+    let code = "";
+    let piped = false;
+    for (const char of text) {
+      if (char === '"') quoted = !quoted;
+      else if (!quoted) {
+        if (piped) piped = char !== "|";
+        else if ("[({".includes(char)) depth += 1;
+        else if ("])}".includes(char)) depth = Math.max(0, depth - 1);
+        else if (char === "|") piped = depth === 0;
+      }
+      code += quoted || piped || depth > 0 || '"[({])}|'.includes(char) ? " " : char;
+    }
+    return { kind: "line", text, code: code.replace(/:::[\w-]+/g, " ") };
+  });
+}
+
+/** Code that ties the diagram's meaning to where its subgraphs are written. */
+const ORDER_BOUND = [
+  // A subgraph or end that is not its line's first word: statements run together with `;`.
+  /\S.*\b(?:subgraph|end)\b/,
+  // linkStyle indexes count edges in the order they are written.
+  /\blinkStyle\s+(?!default\b)/,
+  // Mermaid numbers subgraphs without an id in the order they end.
+  /\bsubGraph\d/,
+];
+
+/** The lines as a tree, or undefined when subgraphs and ends don't pair up. */
+function parseSegments(lines: Line[]): Segment[] | undefined {
+  const levels: Segment[][] = [[]];
+  const opens: Line[] = [];
+  for (const line of lines) {
+    if (/^\s*subgraph\b/.test(line.code)) {
+      opens.push(line);
+      levels.push([]);
+    } else if (/^\s*end\b/.test(line.code)) {
+      if (opens.length === 0) return undefined;
+      const body = levels.pop()!;
+      levels[levels.length - 1].push({ kind: "subgraph", open: opens.pop()!, body, close: line });
+    } else {
+      levels[levels.length - 1].push(line);
+    }
+  }
+  return opens.length === 0 ? levels[0] : undefined;
+}
+
+function flatLines(segment: Segment): Line[] {
+  return segment.kind === "line" ? [segment] : [segment.open, ...segment.body.flatMap(flatLines), segment.close];
+}
+
+/** Words of Mermaid's flowchart syntax, which name nothing. */
+const KEYWORDS = new Set(
+  "subgraph end direction TB TD BT RL LR flowchart graph style linkStyle classDef class click call href default interpolate _self _blank _parent _top accTitle accDescr".split(" "),
+);
+
+/**
+ * Whether two segments name the same thing, any word but a keyword counting as
+ * a name. Mermaid gives a node in two subgraphs to the one that ends first, and
+ * a class or click line acts only on nodes written before it.
+ */
+function shareNames(segments: Segment[]): boolean {
+  const seen = new Set<string>();
+  for (const segment of segments) {
+    const words = flatLines(segment).flatMap((line) => line.code.match(/[\p{L}\p{N}_]+/gu) ?? []);
+    for (const name of new Set(words.filter((word) => !KEYWORDS.has(word)))) {
+      if (seen.has(name)) return true;
+      seen.add(name);
+    }
+  }
+  return false;
+}
+
+/** Sibling subgraphs last to first at every level; other lines keep their places. */
+function reverseSiblings(segments: Segment[]): Segment[] {
+  const nested = segments.map((segment) => (segment.kind === "subgraph" ? { ...segment, body: reverseSiblings(segment.body) } : segment));
+  const blocks = nested.filter((segment) => segment.kind === "subgraph");
+  if (blocks.length < 2) return nested;
+  // Lines between the first and last subgraph trade places with them.
+  const span = nested.slice(nested.indexOf(blocks[0]), nested.indexOf(blocks[blocks.length - 1]) + 1);
+  if (shareNames(span)) return nested;
+  return nested.map((segment) => (segment.kind === "subgraph" ? blocks.pop()! : segment));
+}
+
+/**
+ * Writes a flowchart's sibling subgraphs last to first, so BB's Mermaid draws
+ * them as written. Its flowDb.getData hands subgraphs to the layout from the
+ * end of its list, so "Today, Proposed" was drawn "Proposed, Today", nested
+ * siblings too (https://github.com/mermaid-js/mermaid/issues/7741). Other lines
+ * keep their places. The text stays as written where moving a subgraph could
+ * change the diagram: see ORDER_BOUND, parseSegments and shareNames.
+ *
+ * Remove once `node scripts/mermaid-subgraph-order.mjs`, which a weekly bb
+ * automation runs, reports `"mermaidReverses": false`: from then on this
+ * reverses Diagrams instead. Remove with it everything from `type Line` down to
+ * here, its call in sketchMermaid, its tests and its CHANGELOG line if unreleased.
+ */
+function reverseSiblingSubgraphs(source: string): string {
+  if (flowchartDirection(source) === undefined) return source;
+  const lines = codeLines(source);
+  if (lines.some((line) => ORDER_BOUND.some((pattern) => pattern.test(line.code)))) return source;
+  const tree = parseSegments(lines);
+  if (tree === undefined) return source;
+  return reverseSiblings(tree)
+    .flatMap(flatLines)
+    .map((line) => line.text)
+    .join("\n");
+}
+
 /**
  * The source BB's Mermaid renderer gets. A diagram that brings its own front
  * matter or init directive keeps it untouched; one with its own class or style
  * lines keeps its colours but still gets the hand-drawn look. The diagram has
  * no canvas of its own: it is drawn on `backdrop`, Excalidraw's canvas colour
  * if none is given. Subgraphs of a top-to-bottom flowchart stay top to bottom
- * unless they set their own direction.
+ * unless they set their own direction, and sibling subgraphs are drawn in the
+ * order they are written.
  */
 export function sketchMermaid(source: string, dark = false, backdrop?: string): string {
   const trimmed = source.trim();
   if (hasOwnStyling(trimmed)) return trimmed;
   const colors = sketchPalette(dark);
-  return [frontmatter(colors, backdrop ?? colors.canvas, isTopToBottomFlowchart(trimmed)), trimmed, ...shapeClassLines(trimmed, colors)].join("\n");
+  return [
+    frontmatter(colors, backdrop ?? colors.canvas, isTopToBottomFlowchart(trimmed)),
+    reverseSiblingSubgraphs(trimmed),
+    ...shapeClassLines(trimmed, colors),
+  ].join("\n");
 }

@@ -69,6 +69,107 @@ describe("sketchMermaid subgraph direction", () => {
   });
 });
 
+// BB's Mermaid draws sibling subgraphs last to first (mermaid#7741), so the
+// body Mermaid gets lists them last to first and they are drawn as written.
+describe("sketchMermaid subgraph order", () => {
+  const body = (out: string) => out.slice(out.indexOf("\n---\n") + 5);
+  const lines = (...rows: string[]) => rows.join("\n");
+
+  it("writes two sibling subgraphs last to first", () => {
+    const source = lines("flowchart TB", '  subgraph T["Today"]', "    t1 --> t2", "  end", '  subgraph P["Proposed"]', "    p1 --> p2", "  end");
+    expect(body(sketchMermaid(source))).toBe(
+      lines("flowchart TB", '  subgraph P["Proposed"]', "    p1 --> p2", "  end", '  subgraph T["Today"]', "    t1 --> t2", "  end"),
+    );
+  });
+
+  it("writes three siblings last to first in any flowchart direction", () => {
+    for (const header of ["flowchart LR", "graph TD", "%% three steps\nflowchart"]) {
+      const source = lines(header, "subgraph One", "a", "end", "subgraph Two", "b", "end", "subgraph Three", "c", "end");
+      expect(body(sketchMermaid(source))).toBe(lines(header, "subgraph Three", "c", "end", "subgraph Two", "b", "end", "subgraph One", "a", "end"));
+    }
+  });
+
+  it("reverses siblings inside a subgraph too", () => {
+    const source = lines(
+      "flowchart TB",
+      "  subgraph Outer",
+      "    subgraph Left",
+      "      l1 --> l2",
+      "    end",
+      "    subgraph Right",
+      "      r1 --> r2",
+      "    end",
+      "  end",
+      "  subgraph Other",
+      "    o1",
+      "  end",
+    );
+    expect(body(sketchMermaid(source))).toBe(
+      lines(
+        "flowchart TB",
+        "  subgraph Other",
+        "    o1",
+        "  end",
+        "  subgraph Outer",
+        "    subgraph Right",
+        "      r1 --> r2",
+        "    end",
+        "    subgraph Left",
+        "      l1 --> l2",
+        "    end",
+        "  end",
+      ),
+    );
+  });
+
+  it("keeps the lines around and between subgraphs where they are", () => {
+    const source = lines("flowchart TB", "  start --> a1", "  subgraph A", "    a1", "  end", "  x --> y", "  subgraph B", "    b1", "  end", "  a1 --> b1");
+    expect(body(sketchMermaid(source))).toBe(
+      lines("flowchart TB", "  start --> a1", "  subgraph B", "    b1", "  end", "  x --> y", "  subgraph A", "    a1", "  end", "  a1 --> b1"),
+    );
+  });
+
+  it("moves text that spans lines with its subgraph, even when it reads subgraph or end", () => {
+    const source = lines("flowchart TB", 'subgraph "first', "end", 'subgraph fake"', "a1", "end", "subgraph B", "b1[the", "end]", "end");
+    expect(body(sketchMermaid(source))).toBe(
+      lines("flowchart TB", "subgraph B", "b1[the", "end]", "end", 'subgraph "first', "end", 'subgraph fake"', "a1", "end"),
+    );
+  });
+
+  const twoBlocks = ["subgraph A", "a1 --> a2", "end", "subgraph B", "b1 --> b2", "end"];
+  it.each([
+    { when: "statements run together on one line", source: lines("flowchart TB", "x1 --> x2; subgraph S; s1; end", ...twoBlocks) },
+    { when: "a subgraph has no end", source: lines("flowchart TB", ...twoBlocks, "subgraph C", "c1") },
+    { when: "an end has no subgraph", source: lines("flowchart TB", ...twoBlocks, "end") },
+    // linkStyle indexes count edges in the order they are written.
+    { when: "linkStyle picks edges by index", source: lines("flowchart TB", ...twoBlocks, "linkStyle 0 stroke:red") },
+    // Mermaid numbers subgraphs without an id in the order they end.
+    {
+      when: "a line names a numbered subgraph",
+      source: lines("flowchart TB", "subgraph Today", "a1", "end", "subgraph Proposed", "b1", "end", "style subGraph0 fill:#eee"),
+    },
+    // A node in two subgraphs belongs to the one that ends first.
+    { when: "two subgraphs share a node", source: lines("flowchart TB", "subgraph A", "a1 --> shared", "end", "subgraph B", "shared --> b1", "end") },
+    // A class line acts only on nodes written before it.
+    { when: "a line between subgraphs names a node in one", source: lines("flowchart TB", "subgraph A", "a1", "end", "class a1 hot", "subgraph B", "b1", "end") },
+    { when: "the diagram is a flowchart-elk", source: lines("flowchart-elk TB", ...twoBlocks) },
+  ])("keeps the written order when $when", ({ source }) => {
+    expect(body(sketchMermaid(source))).toBe(source);
+  });
+
+  it("still reverses nested siblings when their parents share a node", () => {
+    const source = lines("flowchart TB", "subgraph A", "subgraph L", "l1", "end", "subgraph R", "r1", "end", "shared", "end", "subgraph B", "shared", "end");
+    expect(body(sketchMermaid(source))).toBe(
+      lines("flowchart TB", "subgraph A", "subgraph R", "r1", "end", "subgraph L", "l1", "end", "shared", "end", "subgraph B", "shared", "end"),
+    );
+  });
+
+  it("does not count linkStyle default as an edge index", () => {
+    const source = lines("flowchart TB", "subgraph A", "a1", "end", "subgraph B", "b1", "end", "linkStyle default stroke:red");
+    expect(body(sketchMermaid(source))).toBe(lines("flowchart TB", "subgraph B", "b1", "end", "subgraph A", "a1", "end", "linkStyle default stroke:red"));
+  });
+});
+
 describe("shapeClassLines", () => {
   it("colours decisions, stores, terminals and events by shape", () => {
     const lines = shapeClassLines(
