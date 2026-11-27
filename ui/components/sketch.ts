@@ -273,10 +273,13 @@ function reverseSiblings(segments: Segment[]): Segment[] {
  * keep their places. The text stays as written where moving a subgraph could
  * change the diagram: see ORDER_BOUND, parseSegments and shareNames.
  *
- * Remove once `node scripts/mermaid-subgraph-order.mjs`, which a weekly bb
- * automation runs, reports `"mermaidReverses": false`: from then on this
- * reverses Diagrams instead. Remove with it everything from `type Line` down to
- * here, its call in sketchMermaid, its tests and its CHANGELOG line if unreleased.
+ * Remove once `node scripts/mermaid-subgraph-order.mjs` reports
+ * `"mermaidReverses": false`: from then on this reverses Diagrams instead. The
+ * genui project's bb automation "Weekly check: can the genui subgraph-order
+ * workaround go?" runs it and opens a thread when that happens. Remove with it
+ * everything from `type Line` down to here, its call in sketchMermaid, its
+ * tests, its CHANGELOG line if unreleased, the probe script, the automation
+ * and ~/.local/state/genui-subgraph-order/.
  */
 function reverseSiblingSubgraphs(source: string): string {
   if (flowchartDirection(source) === undefined) return source;

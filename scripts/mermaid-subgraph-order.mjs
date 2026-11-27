@@ -21,10 +21,12 @@
 // Chromium, so it tests exactly the Mermaid BB draws with. It prints one JSON
 // object and exits 1 when the probe itself fails.
 //
-// --watch is for the weekly automation. It prints nothing and exits 0 while
-// the workaround is still needed and working. Otherwise it prints what
-// changed, once per BB version, remembering what it reported in
-// ~/.local/state/genui-subgraph-order/.
+// --watch is for the genui project's bb automation "Weekly check: can the
+// genui subgraph-order workaround go?", which opens a thread with whatever
+// --watch prints. The first run prints its verdict, so that thread shows the
+// check is live. After that it prints nothing and exits 0 while the
+// workaround is still needed and working, and prints each change once per BB
+// version. It remembers what it reported in ~/.local/state/genui-subgraph-order/.
 import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
@@ -168,20 +170,21 @@ async function probe(dist) {
   }
 }
 
-/** The automation's report: nothing while all is well, else each new finding once per BB version. */
+/** The automation's report: the verdict on the first run, then nothing while all is well, else each new finding once per BB version. */
 function watch(result) {
   const healthy = result.mermaidReverses && result.diagramsInWrittenOrder;
-  if (healthy) return;
-  const key = `${result.bb}|${result.mermaid}|${result.mermaidReverses}|${result.diagramsInWrittenOrder}`;
+  const key = healthy ? "still needed" : `${result.bb}|${result.mermaid}|${result.mermaidReverses}|${result.diagramsInWrittenOrder}`;
   const stateFile = path.join(STATE_DIR, "reported");
-  let reported = "";
+  let reported;
   try {
     reported = readFileSync(stateFile, "utf8").trim();
   } catch {}
-  if (reported === key) return;
-  const verdict = result.mermaidReverses
-    ? `sketchMermaid no longer keeps Diagram subgraphs in written order with BB ${result.bb} (Mermaid ${result.mermaid}). Its subgraph swap needs a look.`
-    : `BB ${result.bb} ships Mermaid ${result.mermaid}, which draws sibling subgraphs in written order. Remove the subgraph swap from sketchMermaid (see its comment in ui/components/sketch.ts): it now reverses Diagrams.`;
+  if (reported !== undefined && (healthy || reported === key)) return;
+  const verdict = healthy
+    ? `Still needed: BB ${result.bb} ships Mermaid ${result.mermaid}, which still draws sibling subgraphs last to first, and the swap keeps Diagrams in written order.`
+    : result.mermaidReverses
+      ? `sketchMermaid no longer keeps Diagram subgraphs in written order with BB ${result.bb} (Mermaid ${result.mermaid}). Its subgraph swap needs a look.`
+      : `BB ${result.bb} ships Mermaid ${result.mermaid}, which draws sibling subgraphs in written order. Remove the subgraph swap from sketchMermaid (see its comment in ui/components/sketch.ts): it now reverses Diagrams.`;
   console.log(verdict);
   console.log(JSON.stringify(result, null, 2));
   mkdirSync(STATE_DIR, { recursive: true });
