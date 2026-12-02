@@ -26,7 +26,7 @@ import {
 import type { rpcContract } from "../../server";
 import { useUiRuntime } from "../runtime";
 import { formatNumber, TONE_PILL, type Props, type Tone } from "../values";
-import { useLineWrap, usePatchVersions, WrapButton } from "./code";
+import { FoldButton, useDiffFold, useLineWrap, usePatchVersions, WrapButton } from "./code";
 import { ErrorLine } from "./display";
 import { FOCUS_RING } from "./inputs";
 import { RISE, SMOOTH_HEIGHT_CLASS, useEntrance, useSmoothHeight } from "./motion";
@@ -346,6 +346,7 @@ function FileRow({
   const [mounted, setMounted] = useState(false);
   if (open && !mounted) setMounted(true);
   const [overflow, setOverflow] = useLineWrap();
+  const fold = useDiffFold();
   const { directory, name } = splitPath(file.path);
   const counted = file.diff !== "binary";
   return (
@@ -391,6 +392,9 @@ function FileRow({
             <span className="shrink-0 text-[11px] text-muted-foreground">binary</span>
           )}
         </button>
+        {open && fold.opened && file.diff !== "binary" && file.diff !== "too-large" ? (
+          <FoldButton onFold={fold.fold} className={cn(ICON_BUTTON, "opacity-70 group-hover/file:opacity-100 focus-visible:opacity-100")} />
+        ) : null}
         {open && file.diff !== "binary" && file.diff !== "too-large" ? (
           <WrapButton
             overflow={overflow}
@@ -412,9 +416,9 @@ function FileRow({
           </button>
         )}
       </div>
-      <div id={`${id}-diff`} role="region" aria-label={`Diff of ${file.path}`} hidden={!open} className={open ? "block" : "hidden"}>
+      <div id={`${id}-diff`} role="region" aria-label={`Diff of ${file.path}`} hidden={!open} onClickCapture={fold.onClickCapture} className={open ? "block" : "hidden"}>
         {mounted ? (
-          <FileDiff threadId={threadId} target={target} file={file} patch={patch} livePatches={livePatches} stored={stored} overflow={overflow} />
+          <FileDiff key={fold.viewerKey} threadId={threadId} target={target} file={file} patch={patch} livePatches={livePatches} stored={stored} overflow={overflow} />
         ) : null}
       </div>
     </li>

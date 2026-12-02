@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - Code, Snippet, Diff, the diffs in Changes, the file excerpts in Findings, StackTrace, Coverage, Acceptance and Provenance, and the Source panel under each block have a **Wrap lines** button, like BB's own file and diff viewers. Long lines scroll until it is turned on; the choice applies to every block at once and is remembered, like BB's diff panel.
-- The "N unmodified lines" in Diff and in the diffs in Changes open, like in BB's own diff panel, when the plugin can read the file in the thread's project. Nothing changes for agents.
+- The "N unmodified lines" in Diff and in the diffs in Changes open, like in BB's own diff panel, when the plugin can read the file in the thread's project, and a button folds them again. Nothing changes for agents.
 
 ## [0.3.2] - 2026-11-07
 
