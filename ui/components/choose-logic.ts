@@ -6,6 +6,15 @@ import { isObject, isScalar, list, text } from "../values";
 
 // ── OptionCards ──────────────────────────────────────────────────────────────
 
+const CARD_MIN_REM = 9;
+const CARD_MAX_REM = 20;
+const CARD_REM_PER_ASPECT = 5;
+
+/** The least width of a picture card, in rem: 5rem per unit of the widest picture's shape, kept between 9rem and 20rem. */
+export function cardMinWidthRem(widestAspect: number): number {
+  return Math.min(CARD_MAX_REM, Math.max(CARD_MIN_REM, widestAspect * CARD_REM_PER_ASPECT));
+}
+
 export interface CardOption {
   readonly value: Scalar;
   readonly title: string;
