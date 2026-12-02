@@ -1,11 +1,11 @@
 // Code, file snippets, diffs and diagrams drawn by BB's own viewers, so they
 // carry the user's code theme, highlighting and gutters exactly like code
-// elsewhere in BB.
+// elsewhere in BB. A diff whose file is readable is drawn by diffPieces.tsx
+// from BB's copy of the same diff library, so its unmodified lines open.
 import { type MouseEvent, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import {
   type CodeOverflowMode,
-  experimental_Diff as HostDiff,
   experimental_SourceCode as HostSourceCode,
   Markdown,
 } from "@get-bb/plugin-sdk/app";
@@ -19,6 +19,7 @@ import { useSketchFont } from "../sketchFont";
 import { useBackdropColor, useDarkTheme } from "../theme";
 import { finiteNumber, optionalText, text, type Props } from "../values";
 import { useFileText } from "./codeHealthKit";
+import { PatchBody } from "./diffPieces";
 import { DIAGRAM_SVG, DiagramDetails, DiagramViewer } from "./diagram";
 import { ErrorLine } from "./display";
 import { parseDetails } from "./explain-logic";
@@ -153,33 +154,6 @@ export function WrapButton({
       className={cn(className, wrap && "bg-muted text-foreground")}
     >
       <Icon name="TextWrap" className="size-3.5" />
-    </button>
-  );
-}
-
-/** Hidden lines the reader opened in BB's diff viewer, folded again by drawing the viewer afresh: it has no way to fold them itself. */
-export function useDiffFold(): {
-  readonly opened: boolean;
-  readonly viewerKey: number;
-  readonly onClickCapture: (event: MouseEvent) => void;
-  readonly fold: () => void;
-} {
-  const [state, setState] = useState({ opened: false, viewerKey: 0 });
-  const onClickCapture = useCallback((event: MouseEvent) => {
-    // The viewer draws in a shadow root: only the composed path reaches its rows.
-    if (event.nativeEvent.composedPath().some((node) => node instanceof Element && node.hasAttribute("data-expand-index"))) {
-      setState((current) => (current.opened ? current : { ...current, opened: true }));
-    }
-  }, []);
-  const fold = useCallback(() => setState((current) => ({ opened: false, viewerKey: current.viewerKey + 1 })), []);
-  return { ...state, onClickCapture, fold };
-}
-
-/** Folds the lines the reader opened in a diff. */
-export function FoldButton({ onFold, className = ICON_BUTTON }: { onFold: () => void; className?: string }) {
-  return (
-    <button type="button" aria-label="Fold the opened lines" title="Fold the opened lines" onClick={onFold} className={className}>
-      <Icon name="Minimize2" className="size-3.5" />
     </button>
   );
 }
@@ -365,7 +339,6 @@ export function Diff({ props }: { props: Props }) {
   const added = lines.filter((line) => line.startsWith("+") && !line.startsWith("+++")).length;
   const removed = lines.filter((line) => line.startsWith("-") && !line.startsWith("---")).length;
   const [overflow, setOverflow] = useLineWrap();
-  const fold = useDiffFold();
   return (
     <CodeFrame
       caption={
@@ -376,16 +349,11 @@ export function Diff({ props }: { props: Props }) {
         </>
       }
       actions={
-        <span className="flex shrink-0 items-center gap-0.5">
-          {fold.opened ? <FoldButton onFold={fold.fold} /> : null}
-          <WrapButton overflow={overflow} onChange={setOverflow} />
-        </span>
+        <WrapButton overflow={overflow} onChange={setOverflow} />
       }
     >
-      <div onClickCapture={fold.onClickCapture}>
-        {/* Without a header the host completes the patch from `path`. */}
-        <HostDiff key={fold.viewerKey} patch={patch} path={path ?? "file"} overflow={overflow} experimental_fullFileContents={versions ?? undefined} />
-      </div>
+      {/* Without a header the host completes the patch from `path`. */}
+      <PatchBody patch={patch} path={path ?? "file"} versions={versions} overflow={overflow} />
     </CodeFrame>
   );
 }
