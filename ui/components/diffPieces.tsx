@@ -14,11 +14,15 @@ type Gap = Extract<DiffPiece, { kind: "gap" }>;
 /** `patch` with its unmodified lines behind strips when both versions of the file are known; BB's own viewer otherwise. */
 export function PatchBody({ patch, path, versions, overflow }: { patch: string; path: string; versions: FileVersions | null; overflow: CodeOverflowMode }) {
   const pieces = useMemo(() => (versions === null ? null : diffPieces(patch, versions)), [patch, versions]);
-  if (pieces === null) return <HostDiff patch={patch} path={path} overflow={overflow} />;
-  return <Pieces key={patch} pieces={pieces} overflow={overflow} />;
+  if (pieces === null || versions === null) return <HostDiff patch={patch} path={path} overflow={overflow} />;
+  // Each viewer sizes its gutter to its own last line; one width for all keeps the code in one column.
+  const lines = Math.max(versions.old.content.split("\n").length, versions.new.content.split("\n").length);
+  return <Pieces key={patch} pieces={pieces} overflow={overflow} numberWidth={`${String(lines).length}ch`} />;
 }
 
-function Pieces({ pieces, overflow }: { pieces: readonly DiffPiece[]; overflow: CodeOverflowMode }) {
+type ViewerLook = { overflow: CodeOverflowMode; numberWidth: string };
+
+function Pieces({ pieces, ...look }: { pieces: readonly DiffPiece[] } & ViewerLook) {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
   const toggle = (newStart: number) =>
     setOpen((current) => {
@@ -30,16 +34,16 @@ function Pieces({ pieces, overflow }: { pieces: readonly DiffPiece[]; overflow: 
     <>
       {pieces.map((piece, index) =>
         piece.kind === "hunk" ? (
-          <Viewer key={`hunk${index}`} patch={piece.patch} overflow={overflow} />
+          <Viewer key={`hunk${index}`} patch={piece.patch} {...look} />
         ) : (
-          <GapPiece key={`gap${piece.newStart}`} gap={piece} open={open.has(piece.newStart)} onToggle={() => toggle(piece.newStart)} overflow={overflow} />
+          <GapPiece key={`gap${piece.newStart}`} gap={piece} open={open.has(piece.newStart)} onToggle={() => toggle(piece.newStart)} {...look} />
         ),
       )}
     </>
   );
 }
 
-function GapPiece({ gap, open, onToggle, overflow }: { gap: Gap; open: boolean; onToggle: () => void; overflow: CodeOverflowMode }) {
+function GapPiece({ gap, open, onToggle, ...look }: { gap: Gap; open: boolean; onToggle: () => void } & ViewerLook) {
   const label = `${open ? "Hide" : "Show"} ${gap.count} unmodified ${gap.count === 1 ? "line" : "lines"}`;
   return (
     <section>
@@ -56,18 +60,18 @@ function GapPiece({ gap, open, onToggle, overflow }: { gap: Gap; open: boolean; 
           <span className="truncate">{label}</span>
         </button>
       </div>
-      {open ? <Viewer patch={gap.patch} overflow={overflow} /> : null}
+      {open ? <Viewer patch={gap.patch} {...look} /> : null}
     </section>
   );
 }
 
-function Viewer({ patch, overflow }: { patch: string; overflow: CodeOverflowMode }): ReactNode {
+function Viewer({ patch, overflow, numberWidth }: { patch: string } & ViewerLook): ReactNode {
   const codeTheme = useCodeTheme();
   return (
     <PatchDiff
       patch={patch}
       options={{ diffStyle: "unified", hunkSeparators: "simple", disableFileHeader: true, overflow, theme: codeTheme.name, themeType: codeTheme.mode }}
-      style={{ "--diffs-font-size": "12px", "--diffs-line-height": "18px", "--diffs-gap-block": "0px" } as CSSProperties}
+      style={{ "--diffs-font-size": "12px", "--diffs-line-height": "18px", "--diffs-gap-block": "0px", "--diffs-min-number-column-width": numberWidth } as CSSProperties}
     />
   );
 }
