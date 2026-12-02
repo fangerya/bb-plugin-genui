@@ -179,7 +179,7 @@ export function useDiffFold(): {
 export function FoldButton({ onFold, className = ICON_BUTTON }: { onFold: () => void; className?: string }) {
   return (
     <button type="button" aria-label="Fold the opened lines" title="Fold the opened lines" onClick={onFold} className={className}>
-      <Icon name="ChevronsDownUp" fallback="ChevronUp" className="size-3.5" />
+      <Icon name="Minimize2" className="size-3.5" />
     </button>
   );
 }
