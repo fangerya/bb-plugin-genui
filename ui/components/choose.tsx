@@ -19,7 +19,7 @@ import { RenderNode } from "../render";
 import { CardDepthContext, NodeKeyContext, sentFor, useAnswers, useUiRuntime, type ImageSize } from "../runtime";
 import { isBinding, list, nodes, optionalText, type Props } from "../values";
 import { actionIntent, sendEffect, type SendEffect } from "./action-logic";
-import { cardMinWidthRem, cardOptions, followUpPrompts, sameColor, swatchColors, togglePick, type CardOption } from "./choose-logic";
+import { cardMinWidthRem, cardOptions, followUpPrompts, sameColor, swatchColors, togglePick, zoomFitsTitleRow, type CardOption } from "./choose-logic";
 import { CheckMark, ErrorLine } from "./display";
 import { ActionHint, CAPTION, InMessageLine, SentLine, useClosedChoices } from "./inputs";
 import { useImageUrl, usePictureSizes, wholeAspect, type ImageState } from "./media";
@@ -125,6 +125,7 @@ function OptionCard({
   multiple,
   tabIndex,
   size,
+  zoomInTitleRow,
   onDecoded,
   onSelect,
 }: {
@@ -134,6 +135,7 @@ function OptionCard({
   multiple: boolean;
   tabIndex: number;
   size: ImageSize | null;
+  zoomInTitleRow: boolean;
   onDecoded: (src: string, picture: HTMLImageElement) => void;
   onSelect: () => void;
 }) {
@@ -151,7 +153,7 @@ function OptionCard({
     <div
       ref={rise}
       className={cn(
-        "@container relative flex min-w-0 flex-col rounded-lg border bg-background transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
+        "relative flex min-w-0 flex-col rounded-lg border bg-background transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
         checked
           ? "border-primary shadow-[0_0_0_1px_var(--primary)]"
           : "border-border hover:border-foreground/25 [@media(hover:hover)]:hover:bg-surface-recessed/50",
@@ -175,11 +177,11 @@ function OptionCard({
           )}
         </span>
         {option.image === null || picture.status !== "ready" ? null : (
-          // Below 12rem the title row has no room for it: it floats over the picture's corner instead.
+          // In narrow cards the title row has no room for it: it floats over the picture's corner instead.
           <ExpandButton
             label={`View ${option.title} full size`}
             onOpen={view}
-            className="shrink-0 @max-[12rem]:left-2 @max-[12rem]:top-2 @min-[12rem]:relative @min-[12rem]:-my-[5px] @min-[12rem]:pointer-coarse:-my-[7px]"
+            className={zoomInTitleRow ? "relative -my-[5px] shrink-0 pointer-coarse:-my-[7px]" : "left-2 top-2"}
           />
         )}
         {/* The radio holds only the dot; its ::after covers the card, so the zoom button can sit beside it without a button inside a button (HTML forbids interactive content in a button). */}
@@ -260,6 +262,7 @@ export function OptionCards({ props }: { props: Props }) {
               // Roving focus for radios: Tab lands on the selected option, else the first.
               tabIndex={multiple || index === Math.max(0, selected) ? 0 : -1}
               size={sizes[index] ?? null}
+              zoomInTitleRow={zoomFitsTitleRow(cardMinWidthRem(widest))}
               onDecoded={remember}
               onSelect={() => setValue(binding.name, multiple ? togglePick(picked, option.value, values) : option.value)}
             />

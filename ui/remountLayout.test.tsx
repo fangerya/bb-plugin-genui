@@ -362,6 +362,17 @@ describe("OptionCards pictures", () => {
     expect(dot.className).not.toContain("absolute");
     expect(radio.contains(zoom)).toBe(false);
     expect(band.contains(zoom)).toBe(false);
+    expect(zoom.classList.contains("absolute")).toBe(false);
+  });
+
+  it("floats the zoom button over the corner of 4:3 photos", async () => {
+    renderBlock("page", cards("photo-c.png", "photo-d.png"));
+    await arrive("photo-c.png");
+    await arrive("photo-d.png");
+    for (const img of container.querySelectorAll("img")) decode(img, 800, 600);
+    const zoom = container.querySelector<HTMLElement>('button[aria-label="View Option A full size"]')!;
+    expect(zoom.classList.contains("absolute")).toBe(true);
+    expect(zoom.classList.contains("left-2")).toBe(true);
   });
 
   it("shows the picture band at its remembered shape on the first frame of a remount", async () => {
