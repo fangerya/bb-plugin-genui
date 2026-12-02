@@ -6,6 +6,7 @@ import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { type CodeOverflowMode, experimental_Diff as HostDiff, experimental_useCodeTheme as useCodeTheme } from "@get-bb/plugin-sdk/app";
 import { PatchDiff } from "@pierre/diffs/react";
 import { Icon } from "@/components/ui/icon";
+import { cn } from "@/lib/utils";
 import { type DiffPiece, diffPieces } from "../../core/diff-pieces";
 import type { FileVersions } from "../../core/patch-versions";
 
@@ -30,16 +31,21 @@ function Pieces({ pieces, ...look }: { pieces: readonly DiffPiece[] } & ViewerLo
       if (!next.delete(newStart)) next.add(newStart);
       return next;
     });
+  // With long lines scrolling, the frame scrolls the pieces sideways as one: they share the widest line's width and
+  // don't scroll themselves (Pierre's overflow override), while gutters and strips stay at the frame's left edge.
+  const scroll = look.overflow === "scroll";
   return (
-    <>
-      {pieces.map((piece, index) =>
-        piece.kind === "hunk" ? (
-          <Viewer key={`hunk${index}`} patch={piece.patch} {...look} />
-        ) : (
-          <GapPiece key={`gap${piece.newStart}`} gap={piece} open={open.has(piece.newStart)} onToggle={() => toggle(piece.newStart)} {...look} />
-        ),
-      )}
-    </>
+    <div className={scroll ? "@container" : undefined}>
+      <div className={scroll ? "w-max min-w-full [--diffs-overflow-override:clip]" : undefined}>
+        {pieces.map((piece, index) =>
+          piece.kind === "hunk" ? (
+            <Viewer key={`hunk${index}`} patch={piece.patch} {...look} />
+          ) : (
+            <GapPiece key={`gap${piece.newStart}`} gap={piece} open={open.has(piece.newStart)} onToggle={() => toggle(piece.newStart)} {...look} />
+          ),
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -47,7 +53,7 @@ function GapPiece({ gap, open, onToggle, ...look }: { gap: Gap; open: boolean; o
   const label = `${open ? "Hide" : "Show"} ${gap.count} unmodified ${gap.count === 1 ? "line" : "lines"}`;
   return (
     <section>
-      <div className={open ? "sticky top-0 z-10 bg-background px-1.5 py-0.5" : "px-1.5 py-0.5"}>
+      <div className={cn("px-1.5 py-0.5", look.overflow === "scroll" && "sticky left-0 w-[100cqi]", open && "sticky top-0 z-10 bg-background")}>
         <button
           type="button"
           aria-expanded={open}
