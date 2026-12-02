@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - Code, Snippet, Diff, the diffs in Changes, the file excerpts in Findings, StackTrace, Coverage, Acceptance and Provenance, and the Source panel under each block have a **Wrap lines** button, like BB's own file and diff viewers. Long lines scroll until it is turned on; the choice applies to every block at once and is remembered, like BB's diff panel.
+- The "N unmodified lines" in Diff and in the diffs in Changes open, like in BB's own diff panel, when the plugin can read the file in the thread's project. Nothing changes for agents.
 
 ### Fixed
 - A question stays open when BB, not you, adds a message after it. Subthread completion notices (`[bb system] @thread:… completed`), bb restart notices and messages from other agents (`[bb message from thread:…]`) enter the thread as user-role messages, so the choices above them were locked before you could answer. Only a message you send now closes them.

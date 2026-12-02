@@ -26,7 +26,7 @@ import {
 import type { rpcContract } from "../../server";
 import { useUiRuntime } from "../runtime";
 import { formatNumber, TONE_PILL, type Props, type Tone } from "../values";
-import { useLineWrap, WrapButton } from "./code";
+import { useLineWrap, usePatchVersions, WrapButton } from "./code";
 import { ErrorLine } from "./display";
 import { FOCUS_RING } from "./inputs";
 import { RISE, SMOOTH_HEIGHT_CLASS, useEntrance, useSmoothHeight } from "./motion";
@@ -466,11 +466,12 @@ function DiffNote({ icon, children }: { icon: string; children: ReactNode }) {
 }
 
 function PatchView({ patch, overflow }: { patch: FilePatch; overflow: CodeOverflowMode }) {
+  const versions = usePatchVersions(patch.patch, patch.truncated ? null : patch.path);
   if (patch.patch.trim() === "") return <DiffNote icon="Info">No line changes: only the file's mode or name changed.</DiffNote>;
   return (
     <>
       <DiffFrame>
-        <HostDiff patch={patch.patch} path={patch.path} overflow={overflow} />
+        <HostDiff patch={patch.patch} path={patch.path} overflow={overflow} experimental_fullFileContents={versions ?? undefined} />
       </DiffFrame>
       {patch.truncated ? <DiffNote icon="Info">BB shortened this diff; open the file for all of it.</DiffNote> : null}
     </>

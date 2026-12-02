@@ -15,7 +15,7 @@ vi.mock("@get-bb/plugin-sdk/app", async (importOriginal) => ({
   experimental_Diff: ({ patch, overflow }: { patch: string; overflow: string }) => <pre data-overflow={overflow}>{patch}</pre>,
 }));
 
-const runtime = { blockKey: "thread:assistant:1:0", run: vi.fn(), openFile: null } as unknown as UiRuntime;
+const runtime = { blockKey: "thread:assistant:1:0", run: vi.fn(), openFile: null, readText: null } as unknown as UiRuntime;
 const PATCH = "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1 @@\n-old line\n+a new line that is long enough to need wrapping";
 
 let container: HTMLDivElement;

@@ -1,7 +1,7 @@
 // Code, file snippets, diffs and diagrams drawn by BB's own viewers, so they
 // carry the user's code theme, highlighting and gutters exactly like code
 // elsewhere in BB.
-import { type MouseEvent, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type MouseEvent, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import {
   type CodeOverflowMode,
@@ -12,11 +12,13 @@ import {
 import { toast } from "sonner";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
+import { type FileVersions, patchVersions } from "../../core/patch-versions";
 import { useCodeHeight } from "../codeHeight";
 import { useUiRuntime } from "../runtime";
 import { useSketchFont } from "../sketchFont";
 import { useBackdropColor, useDarkTheme } from "../theme";
 import { finiteNumber, optionalText, text, type Props } from "../values";
+import { useFileText } from "./codeHealthKit";
 import { DIAGRAM_SVG, DiagramDetails, DiagramViewer } from "./diagram";
 import { ErrorLine } from "./display";
 import { parseDetails } from "./explain-logic";
@@ -321,9 +323,17 @@ function patchPath(patch: string): string | null {
   return /^diff --git a\/\S+ b\/(\S+)/m.exec(header)?.[1] ?? null;
 }
 
+/** Both versions of the file `patch` changes, read through runtime.readText; null while reading or when the file doesn't match. */
+export function usePatchVersions(patch: string, path: string | null): FileVersions | null {
+  const file = useFileText(path);
+  const text = file?.ok ? file.text : null;
+  return useMemo(() => (path === null || text === null ? null : patchVersions(patch, path, text)), [patch, path, text]);
+}
+
 export function Diff({ props }: { props: Props }) {
   const patch = text(props.patch);
   const path = patchPath(patch);
+  const versions = usePatchVersions(patch, path);
   const lines = patch.split("\n");
   const added = lines.filter((line) => line.startsWith("+") && !line.startsWith("+++")).length;
   const removed = lines.filter((line) => line.startsWith("-") && !line.startsWith("---")).length;
@@ -340,7 +350,7 @@ export function Diff({ props }: { props: Props }) {
       actions={<WrapButton overflow={overflow} onChange={setOverflow} />}
     >
       {/* Without a header the host completes the patch from `path`. */}
-      <HostDiff patch={patch} path={path ?? "file"} overflow={overflow} />
+      <HostDiff patch={patch} path={path ?? "file"} overflow={overflow} experimental_fullFileContents={versions ?? undefined} />
     </CodeFrame>
   );
 }
