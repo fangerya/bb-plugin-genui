@@ -47,6 +47,11 @@ describe("hasLaterUserMessage", () => {
     expect(hasLaterUserMessage([...OUTLINE, notice, reply, { id: "thr_a:user-seed:60", role: "user" }], LATEST)).toBe(true);
   });
 
+  it("keeps the question open after a /compact, like cache-compact's before the prompt cache expires", () => {
+    const compact: OutlineItem = { id: "thr_a:user-seed:45", role: "user", automated: isAutomatedPreview("/compact") };
+    expect(hasLaterUserMessage([...OUTLINE, compact], LATEST)).toBe(false);
+  });
+
   it("still skips an out-of-sequence row listed after an injected message", () => {
     const notice: OutlineItem = { id: "thr_a:user-seed:45", role: "user", automated: true };
     expect(hasLaterUserMessage([...OUTLINE, notice, { id: "thr_a:user-seed:30", role: "user" }], LATEST)).toBe(false);
@@ -87,6 +92,13 @@ describe("isAutomatedPreview", () => {
     expect(isAutomatedPreview("[bb system] bb restarted while you were running `pnpm test`.")).toBe(true);
     expect(isAutomatedPreview("[bb message from thread:thr_abc123] The draft is ready")).toBe(true);
     expect(isAutomatedPreview("[bb message from thread:thr_abc123;reply=x] Done")).toBe(true);
+  });
+
+  it("recognises a /compact, with or without instructions", () => {
+    expect(isAutomatedPreview("/compact")).toBe(true);
+    expect(isAutomatedPreview("/compact keep the open questions")).toBe(true);
+    expect(isAutomatedPreview("/compactor")).toBe(false);
+    expect(isAutomatedPreview("/ketchup")).toBe(false);
   });
 
   it("leaves the person's own messages alone", () => {

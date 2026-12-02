@@ -8,17 +8,20 @@ export interface OutlineItem {
   /**
    * True for a user-role row BB wrote itself rather than the person: a
    * `[bb system]` notice (a subthread finished or needs help, bb restarted,
-   * ownership changed) or a `[bb message from thread:…]` from another agent.
+   * ownership changed), a `[bb message from thread:…]` from another agent,
+   * or a `/compact`.
    */
   readonly automated?: boolean;
 }
 
 /**
- * The envelopes BB puts at the start of the user-role messages it injects
- * (its `systemMessage*` and `agentThreadMessage` templates). The outline
- * preview keeps them, with whitespace collapsed.
+ * The starts of the user-role messages BB injects: the envelopes of its
+ * `systemMessage*` and `agentThreadMessage` templates, and the `/compact` it
+ * sends to compact a Claude Code thread (cache-compact does so on its own
+ * before the prompt cache expires). A `/compact` the person typed isn't an
+ * answer either. The outline preview keeps them, with whitespace collapsed.
  */
-const AUTOMATED_PREFIX = /^\[bb (?:system\]|message from thread:)/;
+const AUTOMATED_PREFIX = /^(?:\[bb (?:system\]|message from thread:)|\/compact(?:\s|$))/;
 
 /**
  * Whether an outline preview is a message BB injected, not one the person
