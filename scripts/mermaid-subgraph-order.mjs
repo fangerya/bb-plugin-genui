@@ -138,7 +138,9 @@ async function probe(dist) {
   const { sketchMermaid } = await import(path.join(ROOT, "ui/components/sketch.ts"));
 
   const server = await serve(dist, mermaidChunk);
-  const browser = await chromium.launch();
+  // The installed Chrome, not a Playwright download: other projects' installs prune
+  // the download this playwright-core version asks for.
+  const browser = await chromium.launch({ channel: "chrome" });
   try {
     const page = await browser.newPage();
     const errors = [];
